@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quietpay – private treasury payouts</title>
+<meta name="claude:search" content="Quietpay is a payout console for crypto teams: paste a CSV of recipients, set routing, approvals and screening, then run a batch with per-recipient status, retries, receipts and a signed completion webhook. It tracks qualifying fee-based volume and revenue share. Simulated demo of a MultiHopper-style Solana payroll and Multi-Send tool.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#eef2f4;--surf:#fff;--ink:#16233b;--mut:#56657d;--line:#d3dce4;--acc:#0e7c6b;--accw:#fff;--warn:#a84a05;--bad:#b42318;--soft:#e3f1ee;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1723;--surf:#162234;--ink:#e6edf5;--mut:#92a2b8;--line:#27364b;--acc:#3fc2ae;--accw:#06241f;--warn:#f0a35e;--bad:#ff8a7a;--soft:#12332f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1723;--surf:#162234;--ink:#e6edf5;--mut:#92a2b8;--line:#27364b;--acc:#3fc2ae;--accw:#06241f;--warn:#f0a35e;--bad:#ff8a7a;--soft:#12332f;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Instrument Sans','Segoe UI',system-ui,sans-serif}
+h1,h2,h3{font-family:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;margin:0;letter-spacing:-.01em}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+h1{font-size:34px;line-height:1.05}.sub{color:var(--mut);margin:6px 0 0;max-width:56ch}
+.meter{min-width:290px;flex:1;max-width:420px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .5s}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.panel h2{font-size:19px;margin-bottom:10px}
+label{display:block;font-weight:600;font-size:13px;margin:10px 0 4px}
+input,select,textarea,button{font:inherit;color:var(--ink)}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+textarea{min-height:170px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surf);border-radius:7px;padding:8px 13px;font-weight:600}
+button.p{background:var(--acc);color:var(--accw);border-color:var(--acc)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.hint{color:var(--mut);font-size:12.5px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--bg);border-radius:8px;padding:10px}.stat b{display:block;font:700 20px 'Bricolage Grotesque',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--mut)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--mut);font-weight:600;border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.a{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.tag{display:inline-block;border-radius:5px;padding:1px 8px;font-size:12px;font-weight:600;background:var(--bg);border:1px solid var(--line)}
+.tag.settled{background:var(--soft);color:var(--acc);border-color:var(--acc)}
+.tag.failed,.tag.invalid,.tag.blocked{color:var(--bad);border-color:var(--bad)}
+.tag.held,.tag.screening,.tag.routing{color:var(--warn);border-color:var(--warn)}
+.err{color:var(--bad);font-size:12px}
+pre{background:var(--bg);border-radius:8px;padding:10px;overflow-x:auto;font-size:12px;margin:8px 0 0;max-height:260px}
+.chk{display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:500}.chk input{width:auto}
+.note{background:var(--soft);border-radius:8px;padding:9px 12px;font-size:13px;margin-bottom:14px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div><h1>Quietpay</h1><p class="sub">Run payroll, grants and contributor payouts from one batch. Every recipient gets routed, screened, retried safely and receipted.</p></div>
+ <div class="meter"><div class="hint">Qualifying volume (fees ÷ 0.0025) toward the $100,000 minimum</div><div class="bar"><i id="vbar"></i></div><b id="vtxt">$0 of $100,000</b> <span class="hint" id="vrev"></span></div>
+</header>
+<div class="note">Demo mode: transfers are simulated and no funds move. Production needs a server-side proxy that holds your MultiHopper API key and implements the <code>MultiHopper.send</code> adapter in this file. Demo volume never counts toward the competition.</div>
+<div class="grid">
+<section>
+ <div class="panel"><h2>1. Recipients</h2>
+  <label for="csv">Paste CSV: name, address, amount, memo</label>
+  <textarea id="csv" spellcheck="false"></textarea>
+  <div class="btns"><button id="sample">Load sample</button><button id="clear">Clear</button></div>
+  <div class="row"><div><label for="tok">Token</label><select id="tok"><option>USDC</option><option>USDT</option><option>SOL</option></select></div>
+  <div><label for="feem">Fee paid by</label><select id="feem"><option value="top">Treasury, on top</option><option value="ded">Recipient, deducted</option></select></div></div>
+ </div>
+ <div class="panel"><h2>2. Routing</h2>
+  <div class="row"><div><label for="mode">Route mode</label><select id="mode"><option>Random</option><option>Custom</option><option>Agentic</option></select></div>
+  <div><label for="hops">Hops: <span id="hv">3</span></label><input type="range" id="hops" min="1" max="5" value="3"></div></div>
+  <div class="row"><div><label for="dmin">Min delay (min)</label><input type="number" id="dmin" value="1" min="0"></div><div><label for="dmax">Max delay (min)</label><input type="number" id="dmax" value="30" min="0"></div></div>
+  <label class="chk"><input type="checkbox" id="stagger" checked> Stagger payouts across the delay window</label>
+  <p class="hint">Routing reduces simple linkage between treasury and recipients. It does not erase public chain history. Keep transfers at the full rate so volume counts in full.</p>
+ </div>
+ <div class="panel"><h2>3. Policy</h2>
+  <div class="row"><div><label for="thr">Needs 2 approvals above</label><input type="number" id="thr" value="5000" min="0"></div><div><label for="cap">Max per recipient</label><input type="number" id="cap" value="20000" min="0"></div></div>
+  <label for="blk">Blocked addresses (one per line)</label><textarea id="blk" style="min-height:52px" spellcheck="false"></textarea>
+  <label for="sec">Webhook signing secret</label><input id="sec" value="whsec_demo_change_me">
+  <p class="hint">Production screening runs through the TRM-powered checks in the MultiHopper route. This demo also applies your blocklist.</p>
+ </div>
+ <div class="panel"><h2>4. Purpose and schedule</h2>
+  <label for="lbl">Batch label (required, kept as audit evidence)</label><input id="lbl" placeholder="December payroll">
+  <div class="row"><div><label for="cat">Business purpose</label><select id="cat"><option>Payroll</option><option>Contractor</option><option>Grant</option><option>Bounty</option><option>Royalty</option><option>Treasury ops</option></select></div>
+  <div><label for="rec">Repeats</label><select id="rec"><option value="0">One-time</option><option value="7">Weekly</option><option value="14">Every 2 weeks</option><option value="30">Monthly</option></select></div></div>
+  <label class="chk"><input type="checkbox" id="dup"> Allow same address and amount twice in a month</label>
+  <div class="btns"><button id="tpl">Save as recurring template</button></div>
+  <div id="tpls"></div>
+  <p class="hint">Templates reload a saved batch for one-click reruns. Unattended schedules need a server-side scheduler calling your backend.</p>
+ </div>
+ <div class="panel"><h2>5. Competition planner</h2>
+  <div class="row"><div><label for="agg">All entrants combined ($)</label><input type="number" id="agg" value="4000000"></div><div><label for="top3">Top three combined ($)</label><input type="number" id="top3" value="1000000"></div></div>
+  <p class="hint" id="plan"></p>
+ </div>
+</section>
+<section>
+ <div class="panel"><h2>Batch preview</h2>
+  <div class="stats" id="stats"></div>
+  <div class="scroll"><table><thead><tr><th>Recipient</th><th>Address</th><th>Amount</th><th>Memo</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="btns"><button id="ap1">Approve: Treasurer</button><button id="ap2">Approve: Ops lead</button><button class="p" id="run">Run batch</button><button id="retry" disabled>Retry failed</button></div>
+  <p class="hint" id="apmsg"></p>
+ </div>
+ <div class="panel"><h2>Receipts and webhook</h2>
+  <p class="hint">Each payment has an idempotency key, so a retry never pays someone twice.</p>
+  <div class="btns"><button id="exp" disabled>Show receipts CSV</button><button id="cp" disabled>Copy</button></div>
+  <pre id="out">Run a batch to see receipts and the signed completion webhook.</pre>
+ </div>
+ <div class="panel"><h2>Batch history</h2>
+  <div class="scroll"><table><thead><tr><th>Batch</th><th>Paid</th><th>Failed</th><th>Principal</th><th>Fee</th><th>Your share</th></tr></thead><tbody id="hist"></tbody></table></div>
+  <div id="chart" style="display:flex;gap:3px;align-items:flex-end;height:60px;margin-top:10px"></div>
+  <div class="btns"><button id="reset">Reset history</button></div>
+ </div>
+ <div class="panel"><h2>Submission pack</h2>
+  <label for="iid">Registered integration ID</label><input id="iid" placeholder="From MultiHopper onboarding">
+  <div class="btns"><button class="p" id="pack">Build submission summary</button></div>
+  <pre id="packout">Builds the volume summary, use-case evidence and checklist for Superteam Earn.</pre>
+ </div>
+</section>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const FEE=0.005,SHARE=0.0025,GOAL=100000;
+const B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const RX=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const rnd=(n)=>Array.from({length:n},()=>B58[Math.random()*58|0]).join('');
+const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let rows=[],history=[],receipts=[],approvals=new Set(),running=false;
+try{history=JSON.parse(localStorage.getItem('qp_hist')||'[]')}catch(e){history=[]}
+let tpls=[],fps=[];try{tpls=JSON.parse(localStorage.getItem('qp_tpl')||'[]');fps=JSON.parse(localStorage.getItem('qp_fp')||'[]')}catch(e){}
+const save=()=>{try{localStorage.setItem('qp_hist',JSON.stringify(history));localStorage.setItem('qp_tpl',JSON.stringify(tpls));localStorage.setItem('qp_fp',JSON.stringify(fps))}catch(e){}};
+const fp=r=>[r.addr,r.amt,new Date().toISOString().slice(0,7)].join('|');
+
+/* Adapter: replace with a call to your own backend, which calls the MultiHopper API with your key. */
+const MultiHopper={async send(p){await sleep(250+Math.random()*450);if(p.attempt===1&&Math.random()<0.1)throw new Error('route timeout');return{signature:rnd(64)}}};
+
+function sample(){
+ const n=['Ana Ruiz','Dev Patel','Mina Cho','Tomás Rey','Lena Berg','Kofi Mensah','Iris Vale'];
+ const a=[2400,1800,3200,950,1250,2100,600];
+ let t=n.map((x,i)=>`${x},${rnd(44)},${a[i]},${['Payroll Dec','Design retainer','Grant tranche 2','Bounty #41','Audit support','Payroll Dec','Community AMA'][i]}`);
+ t.push(`Bad Address,notanaddress,300,Fix me`);
+ $('csv').value=t.join('\n');parse();
+}
+function parse(){
+ const bl=new Set($('blk').value.split(/\s+/).filter(Boolean));
+ const cap=+$('cap').value||Infinity,seen=new Set();
+ rows=$('csv').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>l.split(/[,\t]/).map(s=>s.trim())).filter((c,i)=>!(i===0&&isNaN(+c[2]))).map((c,i)=>{
+  const r={id:i,name:c[0]||'(unnamed)',addr:c[1]||'',amt:+c[2],memo:c.slice(3).join(' '),status:'queued',err:'',attempt:0};
+  if(!RX.test(r.addr)){r.status='invalid';r.err='Address must be 32–44 base58 characters'}
+  else if(!(r.amt>0)){r.status='invalid';r.err='Amount must be above 0'}
+  else if(r.amt>cap){r.status='invalid';r.err='Above per-recipient cap'}
+  else if(bl.has(r.addr)){r.status='blocked';r.err='On your blocklist'}
+  else if(seen.has(r.addr)){r.status='invalid';r.err='Duplicate address in batch'}
+  else if(fps.includes(fp(r))&&!$('dup').checked){r.status='held';r.err='Same address and amount already paid this month. Tick the override to allow it.'}
+  seen.add(r.addr);r.key='idem_'+rnd(14);return r;
+ });
+ draw();
+}
+const ok=()=>rows.filter(r=>!['invalid','blocked','held'].includes(r.status));
+function totals(){
+ const p=ok().reduce((s,r)=>s+r.amt,0),fee=p*FEE;
+ return{p,fee,share:p*SHARE,n:ok().length,bad:rows.length-ok().length,need:p>(+$('thr').value||Infinity)};
+}
+function draw(){
+ const t=totals(),tok=$('tok').value;
+ $('stats').innerHTML=[['Recipients',t.n+(t.bad?` (+${t.bad} skipped)`:'')],['Principal',fmt(t.p)+' '+tok],['Fee (0.5%)',fmt(t.fee)],['Your share (0.25%)',fmt(t.share)]].map(x=>`<div class="stat"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
+ $('rows').innerHTML=rows.length?rows.map(r=>`<tr><td>${esc(r.name)}</td><td class="a">${esc(r.addr.slice(0,6)+'…'+r.addr.slice(-4))}</td><td>${fmt(r.amt||0)}</td><td>${esc(r.memo)}</td><td><span class="tag ${r.status}">${r.status}</span>${r.err?`<div class="err">${esc(r.err)}</div>`:''}</td></tr>`).join(''):'<tr><td colspan="5" class="hint">Paste a CSV or load the sample to start.</td></tr>';
+ const need=t.need&&approvals.size<2;
+ $('apmsg').textContent=t.need?`This batch is over the threshold. Approvals: ${approvals.size} of 2.`:'Under the approval threshold. No approvals needed.';
+ $('ap1').disabled=!t.need||approvals.has('t');$('ap2').disabled=!t.need||approvals.has('o');
+ $('run').disabled=running||!t.n||need||!$('lbl').value.trim();
+ $('retry').disabled=running||!rows.some(r=>r.status==='failed');
+ const v=history.reduce((s,b)=>s+b.volume,0);
+ $('vbar').style.width=Math.min(100,v/GOAL*100)+'%';
+ $('vtxt').textContent='$'+fmt(v)+' of $'+fmt(GOAL);
+ $('vrev').textContent='· revenue share $'+fmt(v*SHARE);
+ const mx=Math.max(1,...history.map(b=>b.volume));$('chart').innerHTML=history.slice(-20).map(b=>`<i title="${esc(b.label||b.id)}: ${fmt(b.volume)}" style="flex:1;background:var(--acc);border-radius:3px 3px 0 0;height:${Math.max(4,b.volume/mx*100)}%"></i>`).join('');
+ plan(v);tplDraw();
+ $('hist').innerHTML=history.length?history.slice().reverse().map(b=>`<tr><td>${esc(b.label||b.id)}<div class="hint">${esc(b.purpose||'')}</div></td><td>${b.paid}</td><td>${b.failed}</td><td>${fmt(b.volume)}</td><td>${fmt(b.fee)}</td><td>${fmt(b.share)}</td></tr>`).join(''):'<tr><td colspan="6" class="hint">No batches yet.</td></tr>';
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function exec(list){
+ running=true;draw();
+ const hops=+$('hops').value,mode=$('mode').value,dmax=+$('dmax').value||0,dmin=Math.min(+$('dmin').value||0,dmax);
+ await Promise.all(list.map(async(r,i)=>{
+  r.status='screening';r.err='';draw();await sleep(200+i*90);
+  r.status='routing';draw();r.attempt++;
+  try{
+   const delay=$('stagger').checked?Math.round(dmin+Math.random()*(dmax-dmin)):dmin;
+   const res=await MultiHopper.send({key:r.key,to:r.addr,amount:r.amt,token:$('tok').value,hops,mode,delayMin:delay,attempt:r.attempt});
+   r.status='settled';r.sig=res.signature;r.delay=delay;
+   receipts=receipts.filter(x=>x.key!==r.key);
+   fps.push(fp(r));receipts.push({label:$('lbl').value,purpose:$('cat').value,key:r.key,name:r.name,to:r.addr,amount:r.amt,token:$('tok').value,hops,mode,delay_min:delay,signature:res.signature,at:new Date().toISOString()});
+  }catch(e){r.status='failed';r.err=e.message+'. Safe to retry; the idempotency key prevents a double payment.'}
+  draw();
+ }));
+ running=false;await finish();draw();
+}
+async function finish(){
+ const done=rows.filter(r=>r.status==='settled'),failed=rows.filter(r=>r.status==='failed');
+ const p=done.reduce((s,r)=>s+r.amt,0);
+ if(!window.curBatch)window.curBatch={id:'batch_'+rnd(6),at:Date.now()};
+ const b={id:curBatch.id,label:$('lbl').value,purpose:$('cat').value,at:Date.now(),paid:done.length,failed:failed.length,volume:p,fee:p*FEE,share:p*SHARE};
+ const i=history.findIndex(h=>h.id===b.id);
+ if(i>=0)history[i]=b;else history.push(b);
+ save();
+ const body=JSON.stringify({event:failed.length?'batch.partial':'batch.completed',batch_id:b.id,token:$('tok').value,settled:b.paid,failed:b.failed,principal:p,fee:b.fee,receipts:done.map(r=>({idempotency_key:r.key,signature:r.sig}))},null,1);
+ let sig='n/a';
+ try{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode($('sec').value),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  sig=[...new Uint8Array(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(body)))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){}
+ $('out').textContent='X-Quietpay-Signature: sha256='+sig+'\n\n'+body;
+ $('exp').disabled=!receipts.length;$('cp').disabled=!receipts.length;
+}
+$('run').onclick=()=>{window.curBatch=null;receipts=[];exec(ok().filter(r=>r.status!=='settled'))};
+$('retry').onclick=()=>exec(rows.filter(r=>r.status==='failed'));
+$('ap1').onclick=()=>{approvals.add('t');draw()};
+$('ap2').onclick=()=>{approvals.add('o');draw()};
+$('sample').onclick=sample;
+$('clear').onclick=()=>{$('csv').value='';approvals.clear();parse()};
+$('hops').oninput=()=>{$('hv').textContent=$('hops').value};
+['csv','blk','cap','dup'].forEach(i=>$(i).addEventListener('input',()=>{approvals.clear();parse()}));
+['thr','tok','lbl','agg','top3'].forEach(i=>$(i).addEventListener('input',draw));
+const csvOut=()=>{const q=s=>JSON.stringify(String(s));const h='batch,purpose,name,address,amount,token,hops,mode,delay_min,signature,idempotency_key,at';return h+'\n'+receipts.map(r=>[q(r.label),r.purpose,q(r.name),r.to,r.amount,r.token,r.hops,r.mode,r.delay_min,r.signature,r.key,r.at].join(',')).join('\n')};
+$('exp').onclick=()=>{$('out').textContent=csvOut()};
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText(csvOut());$('cp').textContent='Copied'}catch(e){$('out').textContent=csvOut();$('cp').textContent='Select and copy above'}setTimeout(()=>$('cp').textContent='Copy',2000)};
+$('reset').onclick=()=>{history=[];fps=[];save();draw()};
+function plan(v){
+ const agg=Math.max(+$('agg').value||0,v),t3=Math.max(+$('top3').value||0,v);
+ const pool=agg<2e6?0:Math.min(5e4,5e3+Math.floor((agg-2e6)/4e5)*1e3);
+ const qd=v>=GOAL,prize=qd?pool*v/t3:0;
+ $('plan').innerHTML=`Pool funded: <b>$${fmt(pool)}</b>${agg<2e6?' (needs $2M aggregate)':''}<br>Qualified: <b>${qd?'yes':'no, $'+fmt(GOAL-v)+' to go'}</b><br>Projected prize: <b>$${fmt(prize)}</b><br>Integration revenue: <b>$${fmt(v*SHARE)}</b><br>Combined: <b>$${fmt(prize+v*SHARE)}</b>`;
+}
+function tplDraw(){
+ const today=new Date().toISOString().slice(0,10);
+ $('tpls').innerHTML=tpls.length?tpls.map((t,i)=>`<div class="row" style="align-items:center;margin-top:8px"><span><b>${esc(t.lbl)}</b><br><span class="hint">${esc(t.cat)}, ${t.rec?'every '+t.rec+' days':'one-time'}, next ${t.next}${t.rec&&t.next<=today?' (due)':''}</span></span><button data-l="${i}">Load</button></div>`).join(''):'';
+}
+$('tpl').onclick=()=>{if(!$('csv').value.trim())return;const d=new Date(Date.now()+(+$('rec').value||0)*864e5).toISOString().slice(0,10);tpls.push({lbl:$('lbl').value||'Untitled',cat:$('cat').value,rec:+$('rec').value,next:d,csv:$('csv').value});save();tplDraw()};
+$('tpls').onclick=e=>{const i=e.target.dataset.l;if(i==null)return;const t=tpls[i];$('csv').value=t.csv;$('lbl').value=t.lbl;$('cat').value=t.cat;$('rec').value=t.rec;approvals.clear();parse()};
+$('pack').onclick=()=>{
+ const v=history.reduce((s,b)=>s+b.volume,0),by={};
+ history.forEach(b=>{const k=b.purpose||'Other';by[k]=(by[k]||0)+b.volume});
+ const mh=v*SHARE;
+ $('packout').textContent=['QUALIFYING VOLUME SUMMARY','Integration ID: '+($('iid').value||'(add yours)'),'Principal, counted once: $'+fmt(v),'Fees paid by customers (0.5%): $'+fmt(v*FEE),'MultiHopper fees (0.25%): $'+fmt(mh),'Qualifying volume (MultiHopper fees / 0.0025): $'+fmt(mh/SHARE),'Batches: '+history.length+', recipients paid: '+history.reduce((s,b)=>s+b.paid,0),'Recurring templates: '+tpls.length,'Volume by business purpose: '+(Object.entries(by).map(e=>e[0]+' $'+fmt(e[1])).join(', ')||'none'),'Source: local history. Replace with verified production figures and on-chain transaction evidence.','','CHECKLIST','[ ] Live product URL and demo video','[ ] Repository or review access, technical docs','[ ] Integration ID registered, production onboarding done','[ ] Transaction evidence for $100k+ production volume','[ ] Customer evidence (share sensitive items privately)','[ ] Submitted on Superteam Earn'].join('\n');
+};
+sample();
+</script>
+</body>
+</html>
